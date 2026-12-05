@@ -1,10 +1,12 @@
-
-const CACHE_NAME = "diario-giornaliero-v2";
+const CACHE_NAME = "diario-giornaliero-v3";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
-  "./manifest.webmanifest",
+  "./manifest.webmanifest"
+];
+
+const ICONS_TO_CACHE = [
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -15,7 +17,16 @@ const APP_SHELL = new URL("./index.html", self.location).href;
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(FILES_TO_CACHE))
+      .then(async cache => {
+        // L'applicazione e il manifest sono indispensabili.
+        await cache.addAll(FILES_TO_CACHE);
+
+        // Le icone sono utili, ma un eventuale errore non deve
+        // impedire l'installazione della parte offline.
+        await Promise.allSettled(
+          ICONS_TO_CACHE.map(file => cache.add(file))
+        );
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -41,7 +52,6 @@ self.addEventListener("fetch", event => {
   if (richiesta.method !== "GET") return;
 
   const url = new URL(richiesta.url);
-
   if (url.origin !== self.location.origin) return;
 
   if (richiesta.mode === "navigate") {
@@ -56,10 +66,10 @@ self.addEventListener("fetch", event => {
           }
           return risposta;
         })
-        .catch(async () => {
-          return await caches.match(richiesta) ||
-                 await caches.match(APP_SHELL);
-        })
+        .catch(async () =>
+          await caches.match(richiesta) ||
+          await caches.match(APP_SHELL)
+        )
     );
     return;
   }
