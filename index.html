@@ -235,6 +235,11 @@ button{cursor:pointer}
   <h2>Scarti clienti</h2>
   <div id="elencoScarti"></div>
  </div>
+ <div class="card">
+  <h3>Esporta gli scarti clienti in PDF</h3>
+  <p>Il PDF riepiloga gli EPAL scartati per cliente e il totale generale. Si aprirà la stampa: seleziona “Salva come PDF”.</p>
+  <button class="action" type="button" onclick="esportaScartiPDF()">Crea PDF degli scarti</button>
+ </div>
 </section>
 
 <section id="backup" class="page hidden">
@@ -840,6 +845,40 @@ function aggiornaScarti(){
  totale.className="item";
  totale.innerHTML=`<strong>Totale generale: ${totaleGenerale} EPAL scartati</strong>`;
  elenco.appendChild(totale);
+}
+
+
+
+function esportaScartiPDF(){
+ const totali={};
+ giornate.forEach(g=>{
+  (g.andata||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Cliente non indicato";
+   if(!totali[nome])totali[nome]=0;
+   totali[nome]+=quantita;
+  });
+  (g.ritorno||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Viaggio di ritorno (cliente non indicato)";
+   if(!totali[nome])totali[nome]=0;
+   totali[nome]+=quantita;
+  });
+ });
+ const nomi=Object.keys(totali).sort((a,b)=>a.localeCompare(b,"it"));
+ if(!nomi.length){alert("Non ci sono scarti registrati da esportare.");return;}
+ const totaleGenerale=nomi.reduce((somma,nome)=>somma+totali[nome],0);
+ const righe=nomi.map(nome=>`<tr><td>${testoSicuroPDF(nome)}</td><td>${totali[nome]}</td></tr>`).join("");
+ const finestra=window.open("","_blank");
+ if(!finestra){alert("Il browser ha bloccato la finestra di stampa. Consenti i popup per questa pagina e riprova.");return;}
+ finestra.document.open();
+ finestra.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diario Giornaliero - Scarti clienti</title><style>
+ body{font-family:Arial,sans-serif;color:#172b4d;margin:24px;font-size:13px}h1{font-size:20px;margin-bottom:6px}p{line-height:1.4}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #9aa8b8;padding:9px;text-align:left}th{background:#e8edf3}td:last-child,th:last-child{text-align:right}.totale{margin-top:18px;font-size:15px;font-weight:bold}@page{margin:15mm}@media print{body{margin:0}}
+ </style></head><body><h1>Diario Giornaliero - Scarti clienti</h1><p>Riepilogo complessivo degli EPAL scartati per cliente.</p><table><thead><tr><th>Cliente</th><th>EPAL scartati</th></tr></thead><tbody>${righe}</tbody></table><p class="totale">Totale generale: ${totaleGenerale} EPAL scartati</p><script>window.onload=function(){window.focus();window.print();};<\/script>
+ </body></html>`);
+ finestra.document.close();
 }
 
 
