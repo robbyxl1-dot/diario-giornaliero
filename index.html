@@ -130,10 +130,10 @@ button{cursor:pointer}
   <input type="date" id="dataGiorno">
 
   <label>Targa</label>
-  <input type="text" id="targa" placeholder="Es. AB123CD">
+  <input type="text" id="targa" list="suggerimentiTarghe" placeholder="Es. AB123CD">
 
   <label>Targa rimorchio</label>
-  <input type="text" id="targaRimorchio" placeholder="Es. XY456ZT">
+  <input type="text" id="targaRimorchio" list="suggerimentiTargheRimorchio" placeholder="Es. XY456ZT">
  </div>
 
  <div class="card">
@@ -253,6 +253,8 @@ button{cursor:pointer}
 </section>
 <datalist id="suggerimentiFornitori"></datalist>
 <datalist id="suggerimentiClienti"></datalist>
+<datalist id="suggerimentiTarghe"></datalist>
+<datalist id="suggerimentiTargheRimorchio"></datalist>
 <script>
 "use strict";
 
@@ -384,8 +386,14 @@ function eDestinazioneSpeciale(valore){
 function aggiornaSuggerimenti(){
  const fornitori = new Set();
  const clienti = new Set();
+ const targhe = new Set();
+ const targheRimorchio = new Set();
 
  giornate.forEach(g=>{
+  const targa=String(g.targa||"").trim();
+  const rimorchio=String(g.targaRimorchio||"").trim();
+  if(targa) targhe.add(targa);
+  if(rimorchio) targheRimorchio.add(rimorchio);
   (g.fornitori||[]).forEach(f=>{
    const nome=String(f.fornitore||"").trim();
    if(nome) fornitori.add(nome);
@@ -430,6 +438,8 @@ function aggiornaSuggerimenti(){
 
  riempi("suggerimentiFornitori",fornitori);
  riempi("suggerimentiClienti",clienti);
+ riempi("suggerimentiTarghe",targhe);
+ riempi("suggerimentiTargheRimorchio",targheRimorchio);
 }
 function aggiornaVisibilitaAccredito(riga,selettoreDestinazione){
  const destinazione=riga.querySelector(selettoreDestinazione)?.value||"";
