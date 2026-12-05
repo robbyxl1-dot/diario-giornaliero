@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0755a5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Diario Giornaliero">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Diario Giornaliero</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ font-family:Arial,sans-serif;
+ margin:0;
+ background:#f1f4f8;
+ color:#172b4d;
+}
+header{
+ background:#172b4d;
+ color:white;
+ padding:18px;
+ text-align:center;
+}
+header h1{margin:0;font-size:24px}
+nav{
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px;
+ padding:10px;
+ background:white;
+ position:sticky;
+ top:0;
+ z-index:10;
+}
+nav button{
+ flex:1 1 130px;
+ padding:12px 6px;
+ border:0;
+ border-radius:6px;
+ background:#dbe3ec;
+ color:#172b4d;
+ font-weight:bold;
+}
+nav button.active{background:#172b4d;color:white}
+.page{padding:12px}
+.hidden{display:none}
+.card{
+ background:white;
+ border-radius:10px;
+ padding:15px;
+ margin-bottom:15px;
+ box-shadow:0 2px 6px rgba(0,0,0,.08);
+}
+h2,h3{margin-top:0}
+label{
+ display:block;
+ font-weight:bold;
+ margin-top:12px;
+ margin-bottom:5px;
+}
+input,select,textarea{
+ width:100%;
+ padding:10px;
+ border:1px solid #c8d0da;
+ border-radius:6px;
+ font-size:16px;
+}
+textarea{min-height:80px;resize:vertical}
+button{cursor:pointer}
+.action,.secondary,.danger{
+ border:0;
+ border-radius:6px;
+ padding:10px 14px;
+ font-weight:bold;
+}
+.action{background:#172b4d;color:white}
+.secondary{background:#dbe3ec;color:#172b4d}
+.danger{background:#b42318;color:white;padding:8px 12px}
+.riga-item{
+ border:1px solid #d5dce5;
+ border-radius:8px;
+ padding:12px;
+ margin-top:10px;
+ background:#fafbfd;
+}
+.item{
+ background:white;
+ border:1px solid #d5dce5;
+ border-radius:8px;
+ padding:12px;
+ margin-bottom:10px;
+}
+.item strong{color:#172b4d}
+.sezione-titolo{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:8px;
+}
+.cerca{margin-bottom:12px}
+@media(max-width:600px){
+ .sezione-titolo{align-items:flex-start;flex-direction:column}
+ nav button{flex:1 1 45%}
+}
+</style>
+</head>
+
+<body>
+<header>
+ <h1>Diario Giornaliero</h1>
+</header>
+
+<nav>
+ <button type="button" class="active" onclick="mostraPagina('giorno',this)">Giorno</button>
+ <button type="button" onclick="mostraPagina('storico',this)">Storico</button>
+ <button type="button" onclick="mostraPagina('riepilogo',this)">Riepilogo fornitori</button>
+ <button type="button" onclick="mostraPagina('scarti',this)">Scarti clienti</button>
+ <button type="button" onclick="mostraPagina('backup',this)">Backup</button>
+</nav>
+
+<section id="giorno" class="page">
+ <div class="card">
+  <h2>Registrazione giornaliera</h2>
+  <label>Giorno</label>
+  <input type="date" id="dataGiorno">
+
+  <label>Targa</label>
+  <input type="text" id="targa" placeholder="Es. AB123CD">
+
+  <label>Targa rimorchio</label>
+  <input type="text" id="targaRimorchio" placeholder="Es. XY456ZT">
+ </div>
+
+ <div class="card">
+  <div class="sezione-titolo">
+   <h3>Fornitori</h3>
+   <button class="secondary" type="button" onclick="aggiungiFornitore()">+ Aggiungi fornitore</button>
+  </div>
+  <div id="fornitori"></div>
+ </div>
+
+ <div class="card">
+  <div class="sezione-titolo">
+   <h3>Clienti andata</h3>
+   <button class="secondary" type="button" onclick="aggiungiAndata()">+ Aggiungi cliente / restituzione</button>
+  </div>
+  <p>Se una restituzione a Buono, Capannone, Rimorchio, Sogemont, Cartiera o Altro riguarda più fornitori, inserisci una riga per ciascun fornitore: ripeti il cliente, indica in ogni riga la quantità restituita e seleziona il fornitore da accreditare. Esempio: 25 EPAL a Farchioni e 7 a Lenticchie. Per una consegna a un fornitore, invece, indica quel fornitore come destinazione.</p>
+  <div id="clientiAndata"></div>
+ </div>
+
+ <div class="card">
+  <div class="sezione-titolo">
+   <h3>Viaggio di ritorno</h3>
+  </div>
+  <p>Se lasci gli EPAL sul rimorchio, il programma li attribuisce inizialmente al fornitore da cui li hai caricati. Se in seguito li consegni a un altro fornitore, modifica la giornata precedente e cambia la destinazione: i saldi si aggiornano automaticamente.</p>
+  <div id="clientiRitorno"></div>
+ </div>
+
+ <div class="card">
+  <h3>Note</h3>
+  <textarea id="note" placeholder="Inserisci eventuali note..."></textarea>
+ </div>
+
+ <div class="card">
+  <button id="btnSalvaGiornata" class="action" type="button" onclick="salvaGiornata()">Salva giornata</button>
+  <button class="secondary" type="button" onclick="pulisciGiornata()">Nuova giornata</button>
+ </div>
+</section>
+
+<section id="storico" class="page hidden">
+ <div class="card">
+  <h2>Storico</h2>
+  <input
+   type="text"
+   id="cerca"
+   class="cerca"
+   placeholder="Cerca giorno, targa, fornitore, cliente..."
+   oninput="aggiornaStorico(this.value)">
+  <div class="card">
+   <h3>Esporta lo Storico in PDF</h3>
+   <p>Scegli un intervallo di date oppure un singolo mese. Si aprirà la stampa: seleziona “Salva come PDF”.</p>
+   <label>Dal giorno</label>
+   <input type="date" id="pdfDal">
+   <label>Al giorno</label>
+   <input type="date" id="pdfAl">
+   <button class="action" type="button" onclick="esportaPDF('intervallo')">Crea PDF del periodo</button>
+   <label>Oppure scegli un mese</label>
+   <input type="month" id="pdfMese">
+   <button class="secondary" type="button" onclick="esportaPDF('mese')">Crea PDF del mese</button>
+  </div>
+  <div id="elencoStorico"></div>
+ </div>
+</section>
+
+<section id="riepilogo" class="page hidden">
+ <div class="card">
+  <h2>Riepilogo fornitori</h2>
+  <div id="elencoRiepilogo"></div>
+ </div>
+ <div class="card">
+  <h3>Esporta il riepilogo fornitori in PDF</h3>
+  <label>Tipo di riepilogo</label>
+  <select id="pdfRiepilogoTipo" onchange="aggiornaCampiPDFRiepilogo()">
+   <option value="complessivo">Saldo complessivo aggiornato</option>
+   <option value="data">Saldo fino a una data</option>
+   <option value="periodo">Movimenti in un intervallo</option>
+   <option value="mese">Movimenti di un mese</option>
+  </select>
+  <div id="campoDataRiepilogo" class="hidden">
+   <label>Situazione aggiornata al giorno</label>
+   <input type="date" id="pdfRiepilogoData">
+  </div>
+  <div id="campiPeriodoRiepilogo" class="hidden">
+   <label>Dal giorno</label>
+   <input type="date" id="pdfRiepilogoDal">
+   <label>Al giorno</label>
+   <input type="date" id="pdfRiepilogoAl">
+  </div>
+  <div id="campoMeseRiepilogo" class="hidden">
+   <label>Mese da esportare</label>
+   <input type="month" id="pdfRiepilogoMese">
+  </div>
+  <p>Il PDF mostra, per ogni fornitore, EPAL caricati, EPAL ricevuti e saldo. Per gli intervalli e i mesi mostra i soli movimenti del periodo.</p>
+  <button class="action" type="button" onclick="esportaRiepilogoPDF()">Crea PDF del riepilogo</button>
+ </div>
+</section>
+
+<section id="scarti" class="page hidden">
+ <div class="card">
+  <h2>Scarti clienti</h2>
+  <div id="elencoScarti"></div>
+ </div>
+</section>
+
+<section id="backup" class="page hidden">
+ <div class="card">
+  <h2>Backup dei dati</h2>
+  <p>Salva una copia completa delle giornate registrate in un file JSON. Conserva il file anche su un altro dispositivo o in una cartella sicura.</p>
+  <button class="action" type="button" onclick="creaBackup()">Crea backup</button>
+ </div>
+ <div class="card">
+  <h2>Ripristina backup</h2>
+  <p>Seleziona un file JSON creato da questa applicazione. Il ripristino sostituirà tutte le giornate attualmente presenti su questo dispositivo.</p>
+  <label for="fileBackup">Seleziona file di backup JSON</label>
+  <input type="file" id="fileBackup" accept=".json,application/json">
+  <button class="secondary" type="button" onclick="ripristinaBackup()">Ripristina backup</button>
+ </div>
+</section>
+<datalist id="suggerimentiFornitori"></datalist>
+<datalist id="suggerimentiClienti"></datalist>
+<script>
+"use strict";
+
+// La versione di lavoro mantiene la chiave già usata e i dati salvati.
+const CHIAVE_DIARIO="diarioGiornate_vuota_1";
+let giornate=[];
+let giornataInModificaId=null;
+try{
+ const datiSalvati=JSON.parse(localStorage.getItem(CHIAVE_DIARIO)||"[]");
+ giornate=Array.isArray(datiSalvati)?datiSalvati:[];
+}catch(errore){
+ giornate=[];
+ alert("Attenzione: non è stato possibile leggere i dati salvati. Non salvare nuove giornate finché non abbiamo verificato il problema.");
+}
+
+function mostraPagina(id,btn){
+ document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
+ const pagina=document.getElementById(id);
+ if(!pagina)return;
+ pagina.classList.remove("hidden");
+
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+
+ if(id==="storico") aggiornaStorico();
+ if(id==="riepilogo") aggiornaRiepilogo();
+ if(id==="scarti") aggiornaScarti();
+}
+
+function aggiungiFornitore(dati={}){
+ const div=document.createElement("div");
+ div.className="riga-item";
+ div.innerHTML=`
+  <label>Fornitore</label>
+  <input type="text" class="fornitore" list="suggerimentiFornitori" placeholder="Nome fornitore">
+  <label>EPAL caricati</label>
+  <input type="number" class="epalFornitore" min="0" value="${Number(dati.epal||0)}">
+  <button class="danger" type="button" onclick="this.parentElement.remove(); aggiornaSelettoriAccredito();">Rimuovi</button>
+ `;
+ div.querySelector(".fornitore").value=dati.fornitore||"";
+ div.querySelector(".fornitore").addEventListener("input",aggiornaSelettoriAccredito);
+ document.getElementById("fornitori").appendChild(div);
+ aggiornaSelettoriAccredito();
+}
+
+function aggiungiAndata(dati={}){
+ const div=document.createElement("div");
+ div.className="riga-item";
+ div.innerHTML=`
+  <label>Cliente / causale movimento</label>
+  <input type="text" class="clienteAndata" list="suggerimentiClienti" placeholder="Nome cliente o restituzione anticipata">
+  <label>EPAL resi</label>
+  <input type="number" class="epalPrelevati" min="0" value="${Number(dati.epal||0)}">
+  <label>EPAL scartati (rotti)</label>
+  <input type="number" class="epalScartatiAndata" min="0" value="${Number(dati.epalScartati!==undefined?dati.epalScartati:(dati.scartati||0))}">
+  <label>Destinazione EPAL (fornitore che li riceve)</label>
+  <input type="text" class="destinazioneAndata" list="suggerimentiFornitori" placeholder="Es. Uliveto, Togni, Rocchetta oppure Buono">
+  <div class="selettoreAccredito hidden">
+   <label>Fornitore da accreditare per questa restituzione</label>
+   <select class="fornitoreAccreditoSpeciale"><option value="">Seleziona il fornitore</option></select>
+  </div>
+  <button class="danger" type="button" onclick="this.parentElement.remove()">Rimuovi</button>
+ `;
+ div.querySelector(".clienteAndata").value=dati.cliente||"";
+ if(dati.destinazione)div.querySelector(".destinazioneAndata").value=dati.destinazione;
+ div.querySelector(".destinazioneAndata").addEventListener("input",()=>aggiornaVisibilitaAccredito(div,".destinazioneAndata"));
+ document.getElementById("clientiAndata").appendChild(div);
+ aggiornaSelettoriAccredito();
+ div.querySelector(".fornitoreAccreditoSpeciale").value=dati.fornitoreAccreditoSpeciale||"";
+}
+
+function aggiungiRitorno(dati={}){
+ const div=document.createElement("div");
+ div.className="riga-item";
+ // Compatibilità con le giornate già registrate nella versione precedente.
+ const epalResiPrecedenti = dati.epalResi!==undefined ? dati.epalResi : (dati.epal||0);
+ const epalScartatiPrecedenti = dati.epalScartati!==undefined ? dati.epalScartati : (dati.scartati||0);
+ const destinazionePrecedente = dati.destinazioneRitorno || dati.destinazione || "";
+ div.innerHTML=`
+  <input type="hidden" class="clienteStorico">
+  <label>Merce caricata nel viaggio di ritorno</label>
+  <input type="text" class="merceRitorno" placeholder="Descrivi cosa hai caricato, anche se non sono EPAL">
+  <label>Fornitore da cui hai caricato gli EPAL</label>
+  <input type="text" class="caricoRitorno" list="suggerimentiFornitori" placeholder="Es. Uliveto, Togni, Rocchetta">
+  <label>Destinazione EPAL resi (fornitore che li riceve)</label>
+  <input type="text" class="destinazioneRitorno" list="suggerimentiFornitori" placeholder="Di norma coincide con il fornitore del carico">
+  <div class="selettoreAccredito hidden">
+   <label>Fornitore da accreditare per questa restituzione</label>
+   <select class="fornitoreAccreditoSpeciale"><option value="">Seleziona il fornitore</option></select>
+  </div>
+  <label>EPAL caricati</label>
+  <input type="number" class="epalCaricatiRitorno" min="0" value="${Number(dati.epalCaricati||0)}">
+  <label>EPAL resi</label>
+  <input type="number" class="epalResiRitorno" min="0" value="${Number(epalResiPrecedenti)}">
+  <label>EPAL scartati (rotti)</label>
+  <input type="number" class="epalScartatiRitorno" min="0" value="${Number(epalScartatiPrecedenti)}">
+  <button class="danger" type="button" onclick="this.parentElement.remove()">Rimuovi viaggio</button>
+ `;
+ div.querySelector(".clienteStorico").value=dati.cliente||"";
+ const campoMerce=div.querySelector(".merceRitorno");
+ const campoCarico=div.querySelector(".caricoRitorno");
+ const campoDestinazione=div.querySelector(".destinazioneRitorno");
+ campoMerce.value=dati.merceRitorno||"";
+ campoCarico.value=dati.caricoRitorno||"";
+ campoDestinazione.value=destinazionePrecedente || campoCarico.value;
+ // Se la destinazione non è stata indicata, il reso viene attribuito
+ // automaticamente al fornitore da cui erano stati caricati gli EPAL.
+ // L'utente può sempre cambiarla, anche modificando una giornata passata.
+ campoDestinazione.dataset.automatica = (!destinazionePrecedente && !!campoCarico.value) || dati.destinazioneAutomatica===true ? "si" : "no";
+ campoCarico.addEventListener("input",()=>{
+  if(campoDestinazione.dataset.automatica==="si" || !campoDestinazione.value.trim()){
+   campoDestinazione.value=campoCarico.value;
+   campoDestinazione.dataset.automatica="si";
+  }
+ });
+ campoDestinazione.addEventListener("input",()=>{
+  campoDestinazione.dataset.automatica="no";
+  aggiornaVisibilitaAccredito(div,".destinazioneRitorno");
+ });
+ document.getElementById("clientiRitorno").appendChild(div);
+ aggiornaSelettoriAccredito();
+ div.querySelector(".fornitoreAccreditoSpeciale").value=dati.fornitoreAccreditoSpeciale||"";
+}
+
+const DESTINAZIONI_SPECIALI=new Set(["buono","capannone","rimorchio","sogemont","cartiera","altro"]);
+function eDestinazioneSpeciale(valore){
+ return DESTINAZIONI_SPECIALI.has(String(valore||"").trim().toLocaleLowerCase("it-IT"));
+}
+function aggiornaSuggerimenti(){
+ const fornitori = new Set();
+ const clienti = new Set();
+
+ giornate.forEach(g=>{
+  (g.fornitori||[]).forEach(f=>{
+   const nome=String(f.fornitore||"").trim();
+   if(nome) fornitori.add(nome);
+  });
+
+  (g.andata||[]).forEach(c=>{
+   const cliente=String(c.cliente||"").trim();
+   if(cliente) clienti.add(cliente);
+
+   const destinazione=String(c.destinazione||"").trim();
+   if(destinazione && !eDestinazioneSpeciale(destinazione)){
+    fornitori.add(destinazione);
+   }
+
+   const accredito=String(c.fornitoreAccreditoSpeciale||"").trim();
+   if(accredito) fornitori.add(accredito);
+  });
+
+  (g.ritorno||[]).forEach(c=>{
+   [c.caricoRitorno,c.fornitoreAccreditoSpeciale,c.destinazioneRitorno,c.destinazione]
+    .forEach(valore=>{
+     const nome=String(valore||"").trim();
+     if(nome && !eDestinazioneSpeciale(nome)) fornitori.add(nome);
+    });
+
+   const cliente=String(c.cliente||"").trim();
+   if(cliente) clienti.add(cliente);
+  });
+ });
+
+ function riempi(id,nomi){
+  const elenco=document.getElementById(id);
+  if(!elenco) return;
+  elenco.innerHTML="";
+
+  [...nomi].sort((a,b)=>a.localeCompare(b,"it")).forEach(nome=>{
+   const opzione=document.createElement("option");
+   opzione.value=nome;
+   elenco.appendChild(opzione);
+  });
+ }
+
+ riempi("suggerimentiFornitori",fornitori);
+ riempi("suggerimentiClienti",clienti);
+}
+function aggiornaVisibilitaAccredito(riga,selettoreDestinazione){
+ const destinazione=riga.querySelector(selettoreDestinazione)?.value||"";
+ const contenitore=riga.querySelector(".selettoreAccredito");
+ if(contenitore)contenitore.classList.toggle("hidden",!eDestinazioneSpeciale(destinazione));
+}
+function aggiornaSelettoriAccredito(){
+ const fornitori=[...document.querySelectorAll("#fornitori .fornitore")].map(x=>x.value.trim()).filter(Boolean);
+ document.querySelectorAll("#clientiAndata .riga-item, #clientiRitorno .riga-item").forEach(riga=>{
+  const select=riga.querySelector(".fornitoreAccreditoSpeciale");
+  if(!select)return;
+  const precedente=select.value;
+  select.innerHTML="";
+  const prima=document.createElement("option");prima.value="";prima.textContent="Seleziona il fornitore";select.appendChild(prima);
+  [...new Set(fornitori)].forEach(nome=>{const op=document.createElement("option");op.value=nome;op.textContent=nome;select.appendChild(op);});
+  select.value=precedente;
+  const destinazione=riga.querySelector(".destinazioneAndata")?".destinazioneAndata":".destinazioneRitorno";
+  aggiornaVisibilitaAccredito(riga,destinazione);
+ });
+}
+
+function leggiGiornata(){
+ const fornitori=[];
+ document.querySelectorAll("#fornitori .riga-item").forEach(r=>{
+  fornitori.push({
+   fornitore:r.querySelector(".fornitore").value.trim(),
+   epal:Number(r.querySelector(".epalFornitore").value||0)
+  });
+ });
+
+ const andata=[];
+ document.querySelectorAll("#clientiAndata .riga-item").forEach(r=>{
+  andata.push({
+   cliente:r.querySelector(".clienteAndata").value.trim(),
+   epal:Number(r.querySelector(".epalPrelevati").value||0),
+   epalScartati:Number(r.querySelector(".epalScartatiAndata").value||0),
+   destinazione:r.querySelector(".destinazioneAndata").value.trim(),
+   fornitoreAccreditoSpeciale:r.querySelector(".fornitoreAccreditoSpeciale").value.trim()
+  });
+ });
+
+ const ritorno=[];
+ document.querySelectorAll("#clientiRitorno .riga-item").forEach(r=>{
+  ritorno.push({
+   // Conserva l'eventuale cliente delle vecchie registrazioni, anche se il nuovo modulo non lo mostra.
+   cliente:r.querySelector(".clienteStorico").value.trim(),
+   merceRitorno:r.querySelector(".merceRitorno").value.trim(),
+   caricoRitorno:r.querySelector(".caricoRitorno").value.trim(),
+   destinazioneRitorno:r.querySelector(".destinazioneRitorno").value.trim(),
+   destinazioneAutomatica:r.querySelector(".destinazioneRitorno").dataset.automatica==="si",
+   fornitoreAccreditoSpeciale:r.querySelector(".fornitoreAccreditoSpeciale").value.trim(),
+   epalCaricati:Number(r.querySelector(".epalCaricatiRitorno").value||0),
+   epalResi:Number(r.querySelector(".epalResiRitorno").value||0),
+   epalScartati:Number(r.querySelector(".epalScartatiRitorno").value||0)
+  });
+ });
+
+ return {
+  id:Date.now(),
+  giorno:document.getElementById("dataGiorno").value,
+  targa:document.getElementById("targa").value.trim(),
+  targaRimorchio:document.getElementById("targaRimorchio").value.trim(),
+  fornitori,
+  andata,
+  ritorno,
+  note:document.getElementById("note").value.trim()
+ };
+}
+
+function salvaGiornata(){
+ const giornata=leggiGiornata();
+ if(!giornata.giorno){
+  alert("Inserisci il giorno.");
+  return;
+ }
+
+ if(giornataInModificaId!==null){
+  const indice=giornate.findIndex(g=>Number(g.id)===Number(giornataInModificaId));
+  if(indice===-1){
+   alert("Non trovo più la giornata da modificare. La registrazione non è stata salvata.");
+   pulisciGiornata();
+   return;
+  }
+  giornata.id=giornate[indice].id;
+  giornate[indice]=giornata;
+  localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(giornate));
+  aggiornaSuggerimenti();
+  alert("Modifiche salvate.");
+ }else{
+  giornate.push(giornata);
+  localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(giornate));
+  aggiornaSuggerimenti();
+  alert("Giornata salvata.");
+ }
+ pulisciGiornata();
+ aggiornaStorico(document.getElementById("cerca").value);
+}
+
+function pulisciGiornata(){
+ giornataInModificaId=null;
+ document.getElementById("btnSalvaGiornata").textContent="Salva giornata";
+ document.getElementById("dataGiorno").value="";
+ document.getElementById("targa").value="";
+ document.getElementById("targaRimorchio").value="";
+ document.getElementById("note").value="";
+ document.getElementById("fornitori").innerHTML="";
+ document.getElementById("clientiAndata").innerHTML="";
+ document.getElementById("clientiRitorno").innerHTML="";
+ aggiungiFornitore();
+ aggiungiAndata();
+ aggiungiRitorno();
+}
+
+function formattaData(data){
+ if(!data)return "";
+ if(/^\d{4}-\d{2}-\d{2}$/.test(data))return data.split("-").reverse().join("/");
+ return data;
+}
+
+function aggiornaStorico(filtro=""){
+ const elenco=document.getElementById("elencoStorico");
+ elenco.innerHTML="";
+ const ricerca=String(filtro||"").toLowerCase().trim();
+
+ const filtrate=giornate.filter(g=>{
+  const testo=[
+   g.giorno,g.targa,g.targaRimorchio,g.note,
+   ...(g.fornitori||[]).flatMap(f=>[f.fornitore,f.epal]),
+   ...(g.andata||[]).flatMap(c=>[c.cliente,c.epal,c.epalScartati,c.destinazione]),
+   ...(g.ritorno||[]).flatMap(c=>[c.merceRitorno,c.caricoRitorno,c.destinazioneRitorno,c.epalCaricati,c.epalResi,c.epalScartati,c.cliente,c.epal,c.scartati,c.destinazione])
+  ].join(" ").toLowerCase();
+
+  let dataRicerca=ricerca;
+  if(/^\d{2}\/\d{2}\/\d{4}$/.test(ricerca)){
+   dataRicerca=ricerca.split("/").reverse().join("-");
+  }
+  return testo.includes(ricerca)||String(g.giorno||"").includes(dataRicerca);
+ });
+
+ [...filtrate].sort((a,b)=>String(b.giorno||"").localeCompare(String(a.giorno||""))).forEach(g=>{
+  const div=document.createElement("div");
+  div.className="item";
+  let html=`<strong>${formattaData(g.giorno)} — ${g.targa||"Targa non indicata"}</strong>`;
+
+  if(g.targaRimorchio)html+=`<div>Rimorchio: ${g.targaRimorchio}</div>`;
+
+  if(g.fornitori&&g.fornitori.length){
+   html+=`<div><b>Fornitori:</b></div>`;
+   g.fornitori.forEach(f=>{
+    html+=`<div>${f.fornitore||"—"} — EPAL: ${Number(f.epal||0)}</div>`;
+   });
+  }
+
+  if(g.andata&&g.andata.length){
+   html+=`<div><b>Andata:</b></div>`;
+   g.andata.forEach(c=>{
+    html+=`<div>Cliente: ${c.cliente||"—"} — EPAL resi: ${Number(c.epal||0)} — EPAL scartati: ${Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0))} — Destinazione: ${c.destinazione||"—"}</div>`;
+   });
+  }
+
+  if(g.ritorno&&g.ritorno.length){
+   html+=`<div><b>Viaggio di ritorno:</b></div>`;
+   g.ritorno.forEach(c=>{
+    const carico=c.caricoRitorno||"—";
+    const destinazione=c.destinazioneRitorno||c.destinazione||c.caricoRitorno||"—";
+    const caricati=Number(c.epalCaricati||0);
+    const resi=Number(c.epalResi!==undefined?c.epalResi:(c.epal||0));
+    const scartati=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+    html+=`<div>Merce caricata: ${c.merceRitorno||"—"} — Fornitore EPAL: ${carico} — Destinazione EPAL: ${destinazione} — EPAL caricati: ${caricati} — EPAL resi: ${resi} — EPAL scartati: ${scartati}</div>`;
+   });
+  }
+
+  if(g.note)html+=`<div>Note: ${g.note}</div>`;
+  html+=`<br>
+   <button class="action" type="button" onclick="modificaGiornata(${Number(g.id)})">Modifica</button>
+   <button class="danger" type="button" onclick="eliminaGiornata(${Number(g.id)})">Elimina</button>`;
+  div.innerHTML=html;
+  elenco.appendChild(div);
+ });
+
+ if(!filtrate.length){
+  elenco.textContent=ricerca?"Nessuna giornata trovata.":"Nessuna giornata registrata.";
+ }
+}
+
+function testoSicuroPDF(valore){
+ return String(valore===undefined||valore===null?"":valore).replace(/[&<>"']/g,carattere=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[carattere]));
+}
+
+function esportaPDF(tipo){
+ let dal="",al="",titolo="";
+ if(tipo==="mese"){
+  const mese=document.getElementById("pdfMese").value;
+  if(!mese){alert("Seleziona il mese da esportare.");return;}
+  const parti=mese.split("-");
+  dal=mese+"-01";
+  al=mese+"-"+String(new Date(Number(parti[0]),Number(parti[1]),0).getDate()).padStart(2,"0");
+  titolo="Diario Giornaliero - "+parti[1]+"/"+parti[0];
+ }else{
+  dal=document.getElementById("pdfDal").value;
+  al=document.getElementById("pdfAl").value;
+  if(!dal||!al){alert("Inserisci entrambe le date del periodo.");return;}
+  if(dal>al){alert("La data iniziale non può essere successiva alla data finale.");return;}
+  titolo="Diario Giornaliero - dal "+formattaData(dal)+" al "+formattaData(al);
+ }
+ const selezionate=giornate.filter(g=>g.giorno&&g.giorno>=dal&&g.giorno<=al)
+  .sort((a,b)=>String(a.giorno).localeCompare(String(b.giorno)));
+ if(!selezionate.length){alert("Non ci sono giornate registrate nel periodo selezionato.");return;}
+
+ const righe=selezionate.map(g=>{
+  let html=`<article class="giornata"><h2>${testoSicuroPDF(formattaData(g.giorno))} — ${testoSicuroPDF(g.targa||"Targa non indicata")}</h2>`;
+  if(g.targaRimorchio)html+=`<p><b>Rimorchio:</b> ${testoSicuroPDF(g.targaRimorchio)}</p>`;
+  if(g.fornitori&&g.fornitori.length){
+   html+="<h3>Fornitori</h3><ul>";
+   g.fornitori.forEach(f=>{html+=`<li>${testoSicuroPDF(f.fornitore||"—")} — EPAL caricati: ${Number(f.epal||0)}</li>`;});
+   html+="</ul>";
+  }
+  if(g.andata&&g.andata.length){
+   html+="<h3>Clienti andata</h3><ul>";
+   g.andata.forEach(c=>{html+=`<li>Cliente: ${testoSicuroPDF(c.cliente||"—")} — EPAL resi: ${Number(c.epal||0)} — EPAL scartati: ${Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0))} — Destinazione: ${testoSicuroPDF(c.destinazione||"—")}</li>`;});
+   html+="</ul>";
+  }
+  if(g.ritorno&&g.ritorno.length){
+   html+="<h3>Viaggio di ritorno</h3><ul>";
+   g.ritorno.forEach(c=>{
+    const carico=c.caricoRitorno||"—";
+    const destinazione=c.destinazioneRitorno||c.destinazione||c.caricoRitorno||"—";
+    const caricati=Number(c.epalCaricati||0);
+    const resi=Number(c.epalResi!==undefined?c.epalResi:(c.epal||0));
+    const scartati=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+    html+=`<li>Merce caricata: ${testoSicuroPDF(c.merceRitorno||"—")} — Fornitore EPAL: ${testoSicuroPDF(carico)} — Destinazione EPAL: ${testoSicuroPDF(destinazione)} — EPAL caricati: ${caricati} — EPAL resi: ${resi} — EPAL scartati: ${scartati}</li>`;
+   });
+   html+="</ul>";
+  }
+  if(g.note)html+=`<p><b>Note:</b> ${testoSicuroPDF(g.note)}</p>`;
+  return html+="</article>";
+ }).join("");
+
+ const finestra=window.open("","_blank");
+ if(!finestra){alert("Il browser ha bloccato la finestra di stampa. Consenti i popup per questa pagina e riprova.");return;}
+ finestra.document.open();
+ finestra.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${testoSicuroPDF(titolo)}</title><style>
+ body{font-family:Arial,sans-serif;color:#172b4d;margin:24px;font-size:12px}h1{font-size:20px;margin-bottom:6px}h2{font-size:16px;border-bottom:1px solid #9aa8b8;padding-bottom:5px}h3{font-size:13px;margin-bottom:5px}p,li{line-height:1.45}ul{margin-top:4px;padding-left:22px}.giornata{page-break-inside:avoid;border-bottom:1px solid #cbd5e1;padding:8px 0 12px;margin-bottom:10px}@page{margin:15mm}@media print{body{margin:0}}
+ </style></head><body><h1>${testoSicuroPDF(titolo)}</h1><p>Giornate incluse: ${selezionate.length}</p>${righe}<script>window.onload=function(){window.focus();window.print();};<\/script>
+</body></html>`);
+ finestra.document.close();
+}
+
+function calcolaRiepilogo(giornateDaCalcolare=giornate){
+ const totali={};
+ const destinazioniSpeciali=new Set(["buono","capannone","rimorchio","sogemont","cartiera","altro"]);
+ function aggiungi(nome,campo,quantita){
+  nome=String(nome||"").trim();
+  quantita=Number(quantita||0);
+  if(!nome||quantita<=0)return;
+  if(!totali[nome])totali[nome]={caricati:0,ricevuti:0};
+  totali[nome][campo]+=quantita;
+ }
+ function destinatarioAccredito(g,c,destinazione){
+  const valore=String(destinazione||"").trim();
+  if(!destinazioniSpeciali.has(valore.toLocaleLowerCase("it-IT")))return valore;
+  // Per le destinazioni speciali il reso torna al fornitore di origine dell'andata.
+  // Se in andata c'è un solo fornitore, l'attribuzione è automatica.
+  const selezionato=String(c.fornitoreAccreditoSpeciale||"").trim();
+  if(selezionato)return selezionato;
+  const fornitori=(g.fornitori||[]).filter(f=>String(f.fornitore||"").trim());
+  if(fornitori.length===1)return String(fornitori[0].fornitore).trim();
+  // Con più fornitori serve la scelta esplicita nel campo dedicato.
+  return "";
+ }
+ giornateDaCalcolare.forEach(g=>{
+  (g.fornitori||[]).forEach(f=>aggiungi(f.fornitore,"caricati",f.epal));
+  (g.andata||[]).forEach(c=>{
+   const nome=destinatarioAccredito(g,c,c.destinazione);
+   aggiungi(nome,"ricevuti",c.epal);
+  });
+  (g.ritorno||[]).forEach(c=>{
+   aggiungi(c.caricoRitorno,"caricati",c.epalCaricati);
+   const destinazione=c.destinazioneRitorno||c.destinazione||c.caricoRitorno||"";
+   const nome=destinatarioAccredito(g,c,destinazione);
+   const quantita=c.epalResi!==undefined?c.epalResi:(c.epal||0);
+   aggiungi(nome,"ricevuti",quantita);
+  });
+ });
+ return totali;
+}
+
+function aggiornaRiepilogo(){
+ const totali=calcolaRiepilogo();
+ const elenco=document.getElementById("elencoRiepilogo");
+ elenco.innerHTML="";
+ const nomi=Object.keys(totali).sort();
+ nomi.forEach(nome=>{
+  const dati=totali[nome];
+  const saldo=dati.ricevuti-dati.caricati;
+  const div=document.createElement("div");
+  div.className="item";
+  div.innerHTML=`
+   <strong>${testoSicuroPDF(nome)}</strong>
+   <div>EPAL caricati: ${dati.caricati}</div>
+   <div>EPAL ricevuti: ${dati.ricevuti}</div>
+   <div><b>Saldo: ${saldo}</b></div>
+  `;
+  elenco.appendChild(div);
+ });
+ if(!nomi.length)elenco.textContent="Nessun movimento registrato.";
+}
+
+function aggiornaCampiPDFRiepilogo(){
+ const tipo=document.getElementById("pdfRiepilogoTipo").value;
+ document.getElementById("campoDataRiepilogo").classList.toggle("hidden",tipo!=="data");
+ document.getElementById("campiPeriodoRiepilogo").classList.toggle("hidden",tipo!=="periodo");
+ document.getElementById("campoMeseRiepilogo").classList.toggle("hidden",tipo!=="mese");
+}
+
+function esportaRiepilogoPDF(){
+ const tipo=document.getElementById("pdfRiepilogoTipo").value;
+ let selezionate=[...giornate];
+ let titolo="Riepilogo fornitori - saldo complessivo aggiornato";
+ let descrizione="Tutti i movimenti registrati";
+ if(tipo==="data"){
+  const data=document.getElementById("pdfRiepilogoData").value;
+  if(!data){alert("Seleziona la data del riepilogo.");return;}
+  selezionate=giornate.filter(g=>g.giorno&&g.giorno<=data);
+  titolo="Riepilogo fornitori - situazione al "+formattaData(data);
+  descrizione="Movimenti fino al "+formattaData(data);
+ }else if(tipo==="periodo"){
+  const dal=document.getElementById("pdfRiepilogoDal").value;
+  const al=document.getElementById("pdfRiepilogoAl").value;
+  if(!dal||!al){alert("Inserisci entrambe le date del periodo.");return;}
+  if(dal>al){alert("La data iniziale non può essere successiva alla data finale.");return;}
+  selezionate=giornate.filter(g=>g.giorno&&g.giorno>=dal&&g.giorno<=al);
+  titolo="Riepilogo fornitori - dal "+formattaData(dal)+" al "+formattaData(al);
+  descrizione="Movimenti nel periodo selezionato";
+ }else if(tipo==="mese"){
+  const mese=document.getElementById("pdfRiepilogoMese").value;
+  if(!mese){alert("Seleziona il mese da esportare.");return;}
+  const parti=mese.split("-");
+  const dal=mese+"-01";
+  const al=mese+"-"+String(new Date(Number(parti[0]),Number(parti[1]),0).getDate()).padStart(2,"0");
+  selezionate=giornate.filter(g=>g.giorno&&g.giorno>=dal&&g.giorno<=al);
+  titolo="Riepilogo fornitori - "+parti[1]+"/"+parti[0];
+  descrizione="Movimenti del mese selezionato";
+ }
+ const totali=calcolaRiepilogo(selezionate);
+ const nomi=Object.keys(totali).sort();
+ if(!nomi.length){alert("Non ci sono movimenti EPAL per la selezione indicata.");return;}
+ const righe=nomi.map(nome=>{
+  const dati=totali[nome];
+  const saldo=dati.ricevuti-dati.caricati;
+  return `<tr><td>${testoSicuroPDF(nome)}</td><td>${dati.caricati}</td><td>${dati.ricevuti}</td><td>${saldo}</td></tr>`;
+ }).join("");
+ const finestra=window.open("","_blank");
+ if(!finestra){alert("Il browser ha bloccato la finestra di stampa. Consenti i popup per questa pagina e riprova.");return;}
+ finestra.document.open();
+ finestra.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${testoSicuroPDF(titolo)}</title><style>
+ body{font-family:Arial,sans-serif;color:#172b4d;margin:24px;font-size:13px}h1{font-size:20px;margin-bottom:6px}p{line-height:1.4}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #9aa8b8;padding:9px;text-align:left}th{background:#e8edf3}td:nth-child(n+2),th:nth-child(n+2){text-align:right}@page{margin:15mm}@media print{body{margin:0}}
+ </style></head><body><h1>${testoSicuroPDF(titolo)}</h1><p>${testoSicuroPDF(descrizione)} — Fornitori: ${nomi.length}</p><table><thead><tr><th>Fornitore</th><th>EPAL caricati</th><th>EPAL ricevuti</th><th>Saldo</th></tr></thead><tbody>${righe}</tbody></table><script>window.onload=function(){window.focus();window.print();};<\/script>
+</body></html>`);
+ finestra.document.close();
+}
+
+function aggiornaScarti(){
+ const totali={};
+ giornate.forEach(g=>{
+  (g.andata||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Cliente non indicato";
+   if(!totali[nome])totali[nome]=0;
+   totali[nome]+=quantita;
+  });
+  (g.ritorno||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Viaggio di ritorno (cliente non indicato)";
+   if(!totali[nome])totali[nome]=0;
+   totali[nome]+=quantita;
+  });
+ });
+ const elenco=document.getElementById("elencoScarti");
+ elenco.innerHTML="";
+ const nomi=Object.keys(totali).sort();
+ let totaleGenerale=0;
+ nomi.forEach(nome=>{
+  const quantita=totali[nome];
+  totaleGenerale+=quantita;
+  const div=document.createElement("div");
+  div.className="item";
+  div.innerHTML=`<strong>${testoSicuroPDF(nome)}</strong><div>EPAL scartati: ${quantita}</div>`;
+  elenco.appendChild(div);
+ });
+ if(!nomi.length){
+  elenco.textContent="Nessuno scarto registrato.";
+  return;
+ }
+ const totale=document.createElement("div");
+ totale.className="item";
+ totale.innerHTML=`<strong>Totale generale: ${totaleGenerale} EPAL scartati</strong>`;
+ elenco.appendChild(totale);
+}
+
+
+function modificaGiornata(id){
+ const g=giornate.find(x=>Number(x.id)===Number(id));
+ if(!g){
+  alert("Giornata non trovata.");
+  return;
+ }
+
+ giornataInModificaId=g.id;
+ document.getElementById("dataGiorno").value=g.giorno||"";
+ document.getElementById("targa").value=g.targa||"";
+ document.getElementById("targaRimorchio").value=g.targaRimorchio||"";
+ document.getElementById("note").value=g.note||"";
+
+ document.getElementById("fornitori").innerHTML="";
+ document.getElementById("clientiAndata").innerHTML="";
+ document.getElementById("clientiRitorno").innerHTML="";
+
+ if(g.fornitori&&g.fornitori.length)g.fornitori.forEach(f=>aggiungiFornitore(f));
+ else aggiungiFornitore();
+
+ if(g.andata&&g.andata.length)g.andata.forEach(c=>aggiungiAndata(c));
+ else aggiungiAndata();
+
+ if(g.ritorno&&g.ritorno.length)aggiungiRitorno(g.ritorno[0]);
+ else aggiungiRitorno();
+
+ document.getElementById("btnSalvaGiornata").textContent="Salva modifiche";
+ mostraPagina("giorno",document.querySelector('nav button'));
+}
+
+function eliminaGiornata(id){
+ if(!confirm("Vuoi eliminare questa giornata?"))return;
+ giornate=giornate.filter(g=>Number(g.id)!==Number(id));
+ localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(giornate));
+ aggiornaStorico(document.getElementById("cerca").value);
+}
+
+function creaBackup(){
+ try{
+  const contenuto={
+   applicazione:"Diario Giornaliero",
+   versione:1,
+   dataBackup:new Date().toISOString(),
+   giornate:giornate
+  };
+  const blob=new Blob([JSON.stringify(contenuto,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  const oggi=new Date().toISOString().slice(0,10);
+  link.href=url;
+  link.download="Backup_Diario_Giornaliero_"+oggi+".json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  alert("Backup creato. Conserva il file JSON in un luogo sicuro.");
+ }catch(errore){
+  alert("Non è stato possibile creare il backup: "+errore.message);
+ }
+}
+
+function ripristinaBackup(){
+ const input=document.getElementById("fileBackup");
+ const file=input.files&&input.files[0];
+ if(!file){
+  alert("Seleziona prima un file di backup JSON.");
+  return;
+ }
+ const lettore=new FileReader();
+ lettore.onload=function(){
+  try{
+   const contenuto=JSON.parse(lettore.result);
+   const dati=Array.isArray(contenuto)?contenuto:contenuto.giornate;
+   if(!Array.isArray(dati)){
+    alert("Il file selezionato non contiene un backup valido del Diario Giornaliero.");
+    return;
+   }
+   const conferma=confirm("ATTENZIONE: il ripristino sostituirà tutte le giornate attualmente presenti con quelle del backup. Vuoi continuare?");
+   if(!conferma)return;
+   localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(dati));
+   giornate=dati;
+   aggiornaSuggerimenti();
+   giornataInModificaId=null;
+   document.getElementById("fileBackup").value="";
+   aggiornaStorico("");
+   aggiornaRiepilogo();
+   aggiornaScarti();
+   alert("Backup ripristinato correttamente.");
+   mostraPagina("storico",document.querySelector('nav button:nth-child(2)'));
+  }catch(errore){
+   alert("Errore durante il ripristino. Il backup non è stato caricato: "+errore.message);
+  }
+ };
+ lettore.onerror=function(){
+  alert("Non è stato possibile leggere il file selezionato.");
+ };
+ lettore.readAsText(file);
+}
+
+window.onload=function(){
+ aggiornaSuggerimenti();
+ aggiungiFornitore();
+ aggiungiAndata();
+ aggiungiRitorno();
+};
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => console.error("Service Worker:", error));
+  });
+}
+</script>
+</body>
+</html>
