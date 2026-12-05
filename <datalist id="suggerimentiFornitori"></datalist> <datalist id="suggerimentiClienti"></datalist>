@@ -251,7 +251,8 @@ button{cursor:pointer}
   <button class="secondary" type="button" onclick="ripristinaBackup()">Ripristina backup</button>
  </div>
 </section>
-
+<datalist id="suggerimentiFornitori"></datalist>
+<datalist id="suggerimentiClienti"></datalist>
 <script>
 "use strict";
 
@@ -286,7 +287,7 @@ function aggiungiFornitore(dati={}){
  div.className="riga-item";
  div.innerHTML=`
   <label>Fornitore</label>
-  <input type="text" class="fornitore" placeholder="Nome fornitore">
+ <input type="text" class="fornitore" list="suggerimentiFornitori" placeholder="Nome fornitore">
   <label>EPAL caricati</label>
   <input type="number" class="epalFornitore" min="0" value="${Number(dati.epal||0)}">
   <button class="danger" type="button" onclick="this.parentElement.remove(); aggiornaSelettoriAccredito();">Rimuovi</button>
@@ -302,13 +303,13 @@ function aggiungiAndata(dati={}){
  div.className="riga-item";
  div.innerHTML=`
   <label>Cliente / causale movimento</label>
-  <input type="text" class="clienteAndata" placeholder="Nome cliente o restituzione anticipata">
+ <input type="text" class="clienteAndata" list="suggerimentiClienti" placeholder="Nome cliente o restituzione anticipata">
   <label>EPAL resi</label>
   <input type="number" class="epalPrelevati" min="0" value="${Number(dati.epal||0)}">
   <label>EPAL scartati (rotti)</label>
   <input type="number" class="epalScartatiAndata" min="0" value="${Number(dati.epalScartati!==undefined?dati.epalScartati:(dati.scartati||0))}">
   <label>Destinazione EPAL (fornitore che li riceve)</label>
-  <input type="text" class="destinazioneAndata" placeholder="Es. Uliveto, Togni, Rocchetta oppure Buono">
+<input type="text" class="destinazioneAndata" list="suggerimentiFornitori" placeholder="Es. Uliveto, Togni, Rocchetta oppure Buono">
   <div class="selettoreAccredito hidden">
    <label>Fornitore da accreditare per questa restituzione</label>
    <select class="fornitoreAccreditoSpeciale"><option value="">Seleziona il fornitore</option></select>
@@ -335,9 +336,9 @@ function aggiungiRitorno(dati={}){
   <label>Merce caricata nel viaggio di ritorno</label>
   <input type="text" class="merceRitorno" placeholder="Descrivi cosa hai caricato, anche se non sono EPAL">
   <label>Fornitore da cui hai caricato gli EPAL</label>
-  <input type="text" class="caricoRitorno" placeholder="Es. Uliveto, Togni, Rocchetta">
+  <input type="text" class="caricoRitorno" list="suggerimentiFornitori" placeholder="Es. Uliveto, Togni, Rocchetta">
   <label>Destinazione EPAL resi (fornitore che li riceve)</label>
-  <input type="text" class="destinazioneRitorno" placeholder="Di norma coincide con il fornitore del carico">
+<input type="text" class="destinazioneRitorno" list="suggerimentiFornitori" placeholder="Di norma coincide con il fornitore del carico">
   <div class="selettoreAccredito hidden">
    <label>Fornitore da accreditare per questa restituzione</label>
    <select class="fornitoreAccreditoSpeciale"><option value="">Seleziona il fornitore</option></select>
@@ -379,6 +380,56 @@ function aggiungiRitorno(dati={}){
 const DESTINAZIONI_SPECIALI=new Set(["buono","capannone","rimorchio","sogemont","cartiera","altro"]);
 function eDestinazioneSpeciale(valore){
  return DESTINAZIONI_SPECIALI.has(String(valore||"").trim().toLocaleLowerCase("it-IT"));
+}
+ function aggiornaSuggerimenti(){
+ const fornitori = new Set();
+ const clienti = new Set();
+
+ giornate.forEach(g=>{
+  (g.fornitori||[]).forEach(f=>{
+   const nome=String(f.fornitore||"").trim();
+   if(nome) fornitori.add(nome);
+  });
+
+  (g.andata||[]).forEach(c=>{
+   const cliente=String(c.cliente||"").trim();
+   if(cliente) clienti.add(cliente);
+
+   const destinazione=String(c.destinazione||"").trim();
+   if(destinazione && !eDestinazioneSpeciale(destinazione)){
+    fornitori.add(destinazione);
+   }
+
+   const accredito=String(c.fornitoreAccreditoSpeciale||"").trim();
+   if(accredito) fornitori.add(accredito);
+  });
+
+  (g.ritorno||[]).forEach(c=>{
+   [c.caricoRitorno,c.fornitoreAccreditoSpeciale,c.destinazioneRitorno,c.destinazione]
+    .forEach(valore=>{
+     const nome=String(valore||"").trim();
+     if(nome && !eDestinazioneSpeciale(nome)) fornitori.add(nome);
+    });
+
+   const cliente=String(c.cliente||"").trim();
+   if(cliente) clienti.add(cliente);
+  });
+ });
+
+ function riempi(id,nomi){
+  const elenco=document.getElementById(id);
+  if(!elenco) return;
+  elenco.innerHTML="";
+
+  [...nomi].sort((a,b)=>a.localeCompare(b,"it")).forEach(nome=>{
+   const opzione=document.createElement("option");
+   opzione.value=nome;
+   elenco.appendChild(opzione);
+  });
+ }
+
+ riempi("suggerimentiFornitori",fornitori);
+ riempi("suggerimentiClienti",clienti);
 }
 function aggiornaVisibilitaAccredito(riga,selettoreDestinazione){
  const destinazione=riga.querySelector(selettoreDestinazione)?.value||"";
@@ -465,10 +516,12 @@ function salvaGiornata(){
   giornata.id=giornate[indice].id;
   giornate[indice]=giornata;
   localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(giornate));
+  aggiornaSuggerimenti();
   alert("Modifiche salvate.");
  }else{
   giornate.push(giornata);
   localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(giornate));
+  aggiornaSuggerimenti();
   alert("Giornata salvata.");
  }
  pulisciGiornata();
@@ -861,6 +914,7 @@ function ripristinaBackup(){
    if(!conferma)return;
    localStorage.setItem(CHIAVE_DIARIO,JSON.stringify(dati));
    giornate=dati;
+   aggiornaSuggerimenti();
    giornataInModificaId=null;
    document.getElementById("fileBackup").value="";
    aggiornaStorico("");
@@ -879,6 +933,7 @@ function ripristinaBackup(){
 }
 
 window.onload=function(){
+ aggiornaSuggerimenti();
  aggiungiFornitore();
  aggiungiAndata();
  aggiungiRitorno();
