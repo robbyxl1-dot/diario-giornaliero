@@ -239,6 +239,7 @@ button{cursor:pointer}
   <h3>Esporta gli scarti clienti in PDF</h3>
   <p>Il PDF riepiloga gli EPAL scartati per cliente e il totale generale. Si aprirà la stampa: seleziona “Salva come PDF”.</p>
   <button class="action" type="button" onclick="esportaScartiPDF()">Crea PDF degli scarti</button>
+  <button class="secondary" type="button" onclick="esportaScartiExcel()">Esporta scarti in Excel</button>
  </div>
 </section>
 
@@ -879,6 +880,46 @@ function esportaScartiPDF(){
  </style></head><body><h1>Diario Giornaliero - Scarti clienti</h1><p>Riepilogo complessivo degli EPAL scartati per cliente.</p><table><thead><tr><th>Cliente</th><th>EPAL scartati</th></tr></thead><tbody>${righe}</tbody></table><p class="totale">Totale generale: ${totaleGenerale} EPAL scartati</p><script>window.onload=function(){window.focus();window.print();};<\/script>
  </body></html>`);
  finestra.document.close();
+}
+
+
+function esportaScartiExcel(){
+ const totali={};
+ giornate.forEach(g=>{
+  (g.andata||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Cliente non indicato";
+   totali[nome]=(totali[nome]||0)+quantita;
+  });
+  (g.ritorno||[]).forEach(c=>{
+   const quantita=Number(c.epalScartati!==undefined?c.epalScartati:(c.scartati||0));
+   if(quantita<=0)return;
+   const nome=String(c.cliente||"").trim()||"Viaggio di ritorno (cliente non indicato)";
+   totali[nome]=(totali[nome]||0)+quantita;
+  });
+ });
+ const nomi=Object.keys(totali).sort((a,b)=>a.localeCompare(b,"it"));
+ if(!nomi.length){alert("Non ci sono scarti registrati da esportare.");return;}
+ const escapeCSV=valore=>'"'+String(valore===undefined||valore===null?"":valore).replace(/"/g,'""')+'"';
+ const righe=[["Cliente","EPAL scartati"]];
+ let totaleGenerale=0;
+ nomi.forEach(nome=>{
+  righe.push([nome,totali[nome]]);
+  totaleGenerale+=totali[nome];
+ });
+ righe.push(["TOTALE GENERALE",totaleGenerale]);
+ const contenuto="\\uFEFF"+righe.map(r=>r.map(escapeCSV).join(";")).join("\\r\\n");
+ const blob=new Blob([contenuto],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ const oggi=new Date().toISOString().slice(0,10);
+ link.href=url;
+ link.download="Scarti_Clienti_"+oggi+".csv";
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 
