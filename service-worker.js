@@ -1,38 +1,82 @@
-const CACHE_NAME = "diario-giornaliero-v1";
+
+const CACHE_NAME = "diario-giornaliero-v2";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
   "./icons/icon-180.png",
+  "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 
+const APP_SHELL = new URL("./index.html", self.location).href;
+
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES_TO_CACHE))
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(FILES_TO_CACHE))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+        keys
+          .filter(key =>
+            key.startsWith("diario-giornaliero-") &&
+            key !== CACHE_NAME
+          )
+          .map(key => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
+  const richiesta = event.request;
+
+  if (richiesta.method !== "GET") return;
+
+  const url = new URL(richiesta.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  if (richiesta.mode === "navigate") {
+    event.respondWith(
+      fetch(richiesta)
+        .then(risposta => {
+          if (risposta && risposta.ok) {
+            const copia = risposta.clone();
+            caches.open(CACHE_NAME).then(cache =>
+              cache.put(richiesta, copia)
+            );
+          }
+          return risposta;
+        })
+        .catch(async () => {
+          return await caches.match(richiesta) ||
+                 await caches.match(APP_SHELL);
+        })
+    );
+    return;
+  }
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      return cached || fetch(event.request);
+    caches.match(richiesta).then(cached => {
+      if (cached) return cached;
+
+      return fetch(richiesta).then(risposta => {
+        if (risposta && risposta.ok) {
+          const copia = risposta.clone();
+          caches.open(CACHE_NAME).then(cache =>
+            cache.put(richiesta, copia)
+          );
+        }
+        return risposta;
+      });
     })
   );
 });
